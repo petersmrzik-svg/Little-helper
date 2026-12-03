@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Little Helper</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Little Helper">
+<meta name="theme-color" content="#b51f3a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/*
+VOICE: calm, practical meeting tool with a quiet festive accent
+IDEA: a pocket notebook with a red cover; pages are meetings
+PICTURE: the working recorder itself – big timer, live transcript
+COLOUR/TYPE: cranberry cover, cream pages, pine green + gold accents; system font
+LAYOUT: one column, sticky action bar at the bottom while recording
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf7f2,#14110f);--card:light-dark(#ffffff,#211c19);--ink:light-dark(#1d1a17,#f3ede6);
+--mute:light-dark(#6f665d,#a99f95);--line:light-dark(#e8dfd4,#3a322c);
+--red:#b51f3a;--red2:#8e1530;--pine:light-dark(#1f5a46,#5fbf98);--gold:#f2b63d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{background:linear-gradient(160deg,var(--red),var(--red2));color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 18px}
+header h1{margin:0;font-size:24px;line-height:1.1}
+header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{padding:16px 16px calc(env(safe-area-inset-bottom) + 110px);max-width:760px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:14px 0 6px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+textarea{min-height:90px;resize:vertical}
+button{font:inherit;font-size:16px;border:0;border-radius:12px;min-height:44px;padding:10px 16px;cursor:pointer;background:var(--line);color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.primary{background:var(--red);color:#fff;font-weight:600}
+.green{background:var(--pine);color:#fff;font-weight:600}
+.wide{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:40px;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.chip.on{background:var(--pine);color:#fff;border-color:var(--pine)}
+.list .item{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.list .item:first-child{border-top:0}
+.item b{display:block}.item small,.mute{color:var(--mute);font-size:14px}
+.empty{text-align:center;color:var(--mute);padding:26px 8px}
+.timer{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;display:flex;align-items:center;gap:12px}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--red);animation:pulse 1.2s infinite}
+.paused .dot{animation:none;background:var(--mute)}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.live{max-height:38vh;overflow-y:auto;font-size:16px}
+.seg{padding:6px 0;border-bottom:1px dashed var(--line)}
+.seg time,.pt time{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;margin-right:6px;white-space:nowrap}
+.interim{color:var(--mute);font-style:italic}
+.star{background:color-mix(in srgb,var(--gold) 22%,transparent);border-radius:8px;padding:6px 8px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.thumbs figure{margin:0;position:relative}
+.thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.thumbs figcaption{font-size:12px;color:var(--mute)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;z-index:5}
+.bar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:8px 2px;min-height:58px}
+.bar svg{width:24px;height:24px}
+.bar .stop{background:var(--red);color:#fff}
+.bar .starbtn{background:var(--gold);color:#3b2a00}
+.pts .pt{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}
+.pts .pt:first-child{border-top:0}
+.pt span{flex:1}
+.pt .x{min-height:32px;padding:2px 10px;background:transparent;color:var(--mute)}
+.tag{flex:none;font-size:12px;font-weight:600;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.t-decision{background:color-mix(in srgb,var(--pine) 20%,transparent);color:var(--pine)}
+.t-task{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.t-star,.t-important{background:color-mix(in srgb,var(--gold) 30%,transparent);color:light-dark(#7a5300,var(--gold))}
+.note{font-size:14px;background:color-mix(in srgb,var(--gold) 16%,transparent);border-radius:12px;padding:10px 12px;margin:10px 0}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+/* Printable minutes */
+#sheet{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111}
+.mn{font:13px/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif;padding:28px 34px;color:#111}
+.mn h1{font-size:24px;margin:0 0 2px;color:#8e1530}
+.mn .meta{color:#555;margin-bottom:14px;border-bottom:2px solid #b51f3a;padding-bottom:10px}
+.mn h2{font-size:15px;margin:18px 0 6px;color:#1f5a46;border-bottom:1px solid #ddd;padding-bottom:3px}
+.mn li{margin:3px 0}
+.mn .photos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mn figure{margin:0;break-inside:avoid}.mn figure img{width:100%;border-radius:4px}
+.mn figcaption{font-size:11px;color:#666}
+.mn .tr p{margin:2px 0;font-size:11.5px}.mn .tr time{color:#888;margin-right:6px}
+@media print{body>*:not(#sheet){display:none!important}#sheet{position:static;width:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="hTitle">Santa's Little Helper</h1>
+  <p id="hSub">Záznamy meetingov · prepis · zápis do PDF</p>
+</header>
+
+<main>
+<!-- HOME -->
+<section id="vHome" class="view on">
+  <button class="primary wide" id="bNew" style="min-height:56px;font-size:18px">+ Nový meeting</button>
+  <div class="card list" id="list" style="margin-top:14px"></div>
+  <p class="mute" id="storageInfo" style="text-align:center"></p>
+</section>
+
+<!-- SETUP -->
+<section id="vSetup" class="view">
+  <div class="card">
+    <h2>Nový meeting</h2>
+    <label for="fTitle">Názov</label>
+    <input type="text" id="fTitle" placeholder="napr. Porada tímu – plán na Q1">
+    <label for="fPeople">Účastníci</label>
+    <input type="text" id="fPeople" placeholder="Jana, Peter, Thomas…">
+    <label>Hlavný jazyk reči (dá sa meniť aj počas nahrávania)</label>
+    <div class="chips" id="setupLangs"></div>
+    <label class="row" style="color:var(--ink);margin-top:14px"><input type="checkbox" id="fLive" checked style="width:22px;height:22px"> Živý prepis reči na text</label>
+    <div class="note">Počas nahrávania nechajte obrazovku zapnutú a aplikáciu otvorenú. iPhone pozastaví nahrávanie webovej aplikácie, keď ju zatvoríte alebo zamknete telefón.</div>
+    <div class="row" style="margin-top:12px">
+      <button id="bCancel">Späť</button>
+      <button class="primary" id="bStart" style="flex:1">● Spustiť nahrávanie</button>
+    </div>
+  </div>
+</section>
+
+<!-- RECORDING -->
+<section id="vRec" class="view">
+  <div class="card" id="recCard">
+    <div class="timer"><span class="dot"></span><span id="tmr">00:00</span></div>
+    <p class="mute" id="recState" style="margin:6px 0 10px">Nahrávam…</p>
+    <div class="chips" id="recLangs"></div>
+  </div>
+  <div class="card">
+    <h2>Prepis</h2>
+    <div class="live" id="live"><p class="mute" id="liveEmpty">Text sa tu objaví, keď niekto začne hovoriť.</p></div>
+    <div class="note hidden" id="srWarn"></div>
+  </div>
+  <div class="card">
+    <h2>Poznámka / diktovanie</h2>
+    <textarea id="fNote" placeholder="Napíšte poznámku, alebo ťuknite na mikrofón na klávesnici a nadiktujte ju."></textarea>
+    <div class="row" style="margin-top:8px"><button class="green" id="bAddNote">Pridať do záznamu</button></div>
+  </div>
+  <div class="card">
+    <h2>Fotky <span class="mute" id="photoCount"></span></h2>
+    <div class="thumbs" id="recThumbs"></div>
+  </div>
+</section>
+
+<!-- DETAIL -->
+<section id="vDetail" class="view">
+  <div class="card">
+    <label for="dTitle" style="margin-top:0">Názov</label>
+    <input type="text" id="dTitle">
+    <label for="dPeople">Účastníci</label>
+    <input type="text" id="dPeople">
+    <p class="mute" id="dMeta"></p>
+    <audio id="dAudio" controls style="width:100%"></audio>
+  </div>
+  <div class="card">
+    <h2>Zhrnutie</h2>
+    <textarea id="dSummary" style="min-height:120px"></textarea>
+  </div>
+  <div class="card">
+    <h2>Dôležité body</h2>
+    <div class="pts" id="dPts"></div>
+    <div class="row" style="margin-top:10px">
+      <select id="newType" style="width:auto;flex:none"><option value="important">Bod</option><option value="decision">Rozhodnutie</option><option value="task">Úloha</option></select>
+      <input type="text" id="newPt" placeholder="Pridať vlastný bod" style="flex:1">
+      <button id="bAddPt">Pridať</button>
+    </div>
+    <button id="bRehl" style="margin-top:10px">↻ Znova vyhľadať dôležité body z prepisu</button>
+  </div>
+  <div class="card">
+    <h2>Fotky</h2>
+    <div class="thumbs" id="dThumbs"></div>
+    <div class="row" style="margin-top:10px"><button id="bAddPhotoLater">+ Pridať fotku</button></div>
+  </div>
+  <div class="card">
+    <h2>Prepis</h2>
+    <p class="mute" style="margin-top:0">Každý riadok začína časom [mm:ss]. Text môžete opraviť.</p>
+    <textarea id="dTranscript" style="min-height:240px;font-size:15px"></textarea>
+  </div>
+  <div class="card">
+    <h2>Zápis zo schôdzky</h2>
+    <label class="row" style="color:var(--ink)"><input type="checkbox" id="incTr" checked style="width:22px;height:22px"> Pridať celý prepis do PDF</label>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="bPdf" style="flex:1">PDF zápis</button>
+      <button id="bPrint">Tlačiť</button>
+      <button id="bShare">Zdieľať text</button>
+    </div>
+  </div>
+  <div class="row">
+    <button id="bBack">← Zoznam</button>
+    <button class="green" id="bSave" style="flex:1">Uložiť zmeny</button>
+    <button id="bDel" style="color:var(--red)">Vymazať</button>
+  </div>
+</section>
+</main>
+
+<nav class="bar hidden" id="recBar">
+  <button class="starbtn" id="bStar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.6 7 .7-5.3 4.8 1.6 7L12 17.5 5.7 21l1.6-7L2 9.3l7-.7z"/></svg>Dôležité</button>
+  <button id="bCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotiť</button>
+  <button id="bGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>Galéria</button>
+  <button id="bPause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg><span>Pauza</span></button>
+  <button class="stop" id="bStop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Ukončiť</button>
+</nav>
+
+<input type="file" id="inCam" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="inGal" accept="image/*" multiple class="hidden">
+<div id="sheet"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LANGS = [['sk-SK','SK','slovenčina'],['cs-CZ','CZ','čeština'],['de-DE','DE','nemčina'],['en-US','EN','angličtina']];
+const langName = c => (LANGS.find(l => l[0] === c) || [,,c])[2];
+const fmt = ms => { const s = Math.max(0, Math.floor(ms/1000)), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h ? h+':' : '') + String(m).padStart(2,'0') + ':' + String(x).padStart(2,'0'); };
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); };
+const urls = []; const objURL = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
+
+/* ---------- IndexedDB ---------- */
+let dbp = new Promise((res, rej) => { const r = indexedDB.open('little-helper', 1); r.onupgradeneeded = () => r.result.createObjectStore('meetings', {keyPath: 'id'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const tx = async (mode, fn) => { const db = await dbp; return new Promise((res, rej) => { const t = db.transaction('meetings', mode), st = t.objectStore('meetings'), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+const dbPut = m => tx('readwrite', s => s.put(m));
+const dbAll = () => tx('readonly', s => s.getAll());
+const dbGet = id => tx('readonly', s => s.get(id));
+const dbDel = id => tx('readwrite', s => s.delete(id));
+
+/* ---------- Views ---------- */
+function show(v){ document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v)); $('#recBar').classList.toggle('hidden', v !== 'vRec'); scrollTo(0,0); }
+
+async function renderHome(){
+  urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+  $('#hTitle').textContent = "Santa's Little Helper"; $('#hSub').textContent = 'Záznamy meetingov · prepis · zápis do PDF';
+  const all = (await dbAll()).sort((a,b) => b.date - a.date);
+  $('#list').innerHTML = all.length ? all.map(m => `<div class="item" data-id="${esc(m.id)}"><div><b>${esc(m.title)}</b><small>${esc(new Date(m.date).toLocaleString('sk-SK',{dateStyle:'medium',timeStyle:'short'}))} · ${esc(fmt(m.duration||0))}${m.status==='interrupted'?' · prerušené':''}</small></div><small>${(m.points||[]).length} bodov · ${(m.photos||[]).length} foto</small></div>`).join('')
+    : '<div class="empty">Zatiaľ žiadne záznamy.<br>Ťuknite na „Nový meeting“.</div>';
+  try { const e = await navigator.storage.estimate(); $('#storageInfo').textContent = `Použité úložisko: ${(e.usage/1048576).toFixed(1)} MB`; } catch {}
+  show('vHome');
+}
+$('#list').addEventListener('click', e => { const it = e.target.closest('.item'); if (it) openDetail(it.dataset.id); });
+
+/* ---------- Setup ---------- */
+let setupLang = localStorage.getItem('lh-lang') || 'sk-SK';
+const chipHTML = cur => LANGS.map(l => `<button class="chip ${l[0]===cur?'on':''}" data-l="${l[0]}">${l[1]}</button>`).join('');
+$('#bNew').onclick = () => { $('#fTitle').value = ''; $('#setupLangs').innerHTML = chipHTML(setupLang); show('vSetup'); };
+$('#setupLangs').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; setupLang = b.dataset.l; localStorage.setItem('lh-lang', setupLang); $('#setupLangs').innerHTML = chipHTML(setupLang); };
+$('#bCancel').onclick = renderHome;
+$('#bStart').onclick = startMeeting;
+
+/* ---------- Recording ---------- */
+let R = null; // current recording state
+
+async function startMeeting(){
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+  catch (err) { toast('Bez prístupu k mikrofónu nemôžem nahrávať. Povoľte ho v Nastaveniach.'); return; }
+  const now = new Date();
+  const m = { id: 'm' + now.getTime(), date: now.getTime(), title: $('#fTitle').value.trim() || 'Meeting ' + now.toLocaleDateString('sk-SK'),
+    people: $('#fPeople').value.trim(), langs: [setupLang], segments: [], stars: [], photos: [], points: [], summary: '', status: 'recording', duration: 0 };
+  const mime = ['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(stream, mime ? {mimeType: mime} : undefined);
+  R = { m, stream, mr, chunks: [], start: Date.now(), pausedMs: 0, pausedAt: 0, lang: setupLang, live: $('#fLive').checked, sr: null, srBlocked: false, interim: '' };
+  const st = R; mr.ondataavailable = e => e.data.size && st.chunks.push(e.data);
+  mr.start(1000);
+  await dbPut(m);
+  $('#live').innerHTML = '<p class="mute" id="liveEmpty">Text sa tu objaví, keď niekto začne hovoriť.</p>';
+  $('#recThumbs').innerHTML = ''; $('#photoCount').textContent = ''; $('#fNote').value = '';
+  $('#recLangs').innerHTML = chipHTML(R.lang); $('#srWarn').classList.add('hidden');
+  $('#recCard').classList.remove('paused'); $('#bPause span').textContent = 'Pauza'; $('#recState').textContent = 'Nahrávam…';
+  $('#hTitle').textContent = m.title; $('#hSub').textContent = 'Prebieha nahrávanie';
+  show('vRec');
+  if (R.live) startSR(); else warn('Živý prepis je vypnutý. Poznámky môžete diktovať cez mikrofón na klávesnici.');
+  R.tick = setInterval(() => { $('#tmr').textContent = fmt(elapsed()); }, 500);
+  R.autosave = setInterval(() => dbPut(snapshot()), 15000);
+  wake();
+}
+const elapsed = () => R ? (R.pausedAt || Date.now()) - R.start - R.pausedMs : 0;
+const snapshot = () => ({...R.m, duration: elapsed()});
+async function wake(){ try { R.wl = await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (R && document.visibilityState === 'visible') { wake(); if (R.live && !R.pausedAt && !R.srBlocked) startSR(); } });
+function warn(t){ const w = $('#srWarn'); w.textContent = t; w.classList.remove('hidden'); }
+
+function startSR(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { R.srBlocked = true; warn('Tento prehliadač nepodporuje živý prepis. Zvuk sa nahráva ďalej; poznámky diktujte cez mikrofón na klávesnici.'); return; }
+  if (R.sr) { try { R.sr.onend = null; R.sr.abort(); } catch {} }
+  const r = new SR(); R.sr = r;
+  r.lang = R.lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  r.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const txt = e.results[i][0].transcript.trim();
+      if (e.results[i].isFinal) { if (txt) addSeg(txt); } else interim += txt + ' ';
+    }
+    R.interim = interim.trim(); renderInterim();
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { R.srBlocked = true; warn('iPhone nepovolil rozpoznávanie reči (Nastavenia › Siri a Diktovanie musí byť zapnuté). Zvuk sa nahráva ďalej, poznámky môžete diktovať cez klávesnicu.'); }
+    else if (e.error === 'language-not-supported') { R.srBlocked = true; warn('Tento jazyk nie je v rozpoznávaní reči dostupný. Skúste iný jazyk.'); }
+  };
+  r.onend = () => { if (R && R.sr === r && R.live && !R.pausedAt && !R.srBlocked) setTimeout(() => { if (R && R.sr === r) { try { r.lang = R.lang; r.start(); } catch { startSR(); } } }, 300); };
+  try { r.start(); } catch {}
+}
+function addSeg(text, kind){
+  const s = {t: elapsed(), text, lang: R.lang}; if (kind) s.kind = kind;
+  R.m.segments.push(s); R.interim = '';
+  $('#liveEmpty')?.remove();
+  $('#live .interim')?.remove();
+  $('#live').insertAdjacentHTML('beforeend', `<div class="seg${kind==='note'?' star':''}"><time>${fmt(s.t)}</time>${kind==='note'?'<b>Poznámka:</b> ':''}${esc(text)}</div>`);
+  $('#live').scrollTop = 1e9;
+}
+function renderInterim(){
+  let el = $('#live .interim');
+  if (!R.interim) { el?.remove(); return; }
+  $('#liveEmpty')?.remove();
+  if (!el) { el = document.createElement('div'); el.className = 'seg interim'; $('#live').append(el); }
+  el.textContent = R.interim; $('#live').scrollTop = 1e9;
+}
+$('#recLangs').onclick = e => {
+  const b = e.target.closest('.chip'); if (!b || !R) return;
+  R.lang = b.dataset.l; if (!R.m.langs.includes(R.lang)) R.m.langs.push(R.lang);
+  $('#recLangs').innerHTML = chipHTML(R.lang); R.srBlocked = false; $('#srWarn').classList.add('hidden');
+  if (R.live && !R.pausedAt) startSR();
+  toast('Jazyk prepisu: ' + langName(R.lang));
+};
+$('#bAddNote').onclick = () => { const v = $('#fNote').value.trim(); if (!v || !R) return; addSeg(v, 'note'); $('#fNote').value = ''; toast('Poznámka pridaná'); };
+$('#bStar').onclick = () => {
+  if (!R) return;
+  const segs = R.m.segments.filter(s => s.kind !== 'note');
+  const ctx = [segs.at(-2)?.text, segs.at(-1)?.text, R.interim].filter(Boolean).join(' ').trim();
+  R.m.stars.push({t: elapsed(), text: ctx || 'Dôležitý moment'});
+  $('#liveEmpty')?.remove();
+  $('#live').insertAdjacentHTML('beforeend', `<div class="seg star"><time>${fmt(elapsed())}</time>★ Označené ako dôležité</div>`);
+  $('#live').scrollTop = 1e9;
+  navigator.vibrate?.(30); toast('★ Označené ako dôležité');
+};
+$('#bPause').onclick = () => {
+  if (!R) return;
+  if (!R.pausedAt) {
+    R.pausedAt = Date.now(); try { R.mr.pause(); } catch {} if (R.sr) { try { R.sr.onend = null; R.sr.abort(); } catch {} R.sr = null; }
+    $('#recCard').classList.add('paused'); $('#bPause span').textContent = 'Pokračovať'; $('#recState').textContent = 'Pozastavené';
+  } else {
+    R.pausedMs += Date.now() - R.pausedAt; R.pausedAt = 0; try { R.mr.resume(); } catch {}
+    if (R.live && !R.srBlocked) startSR();
+    $('#recCard').classList.remove('paused'); $('#bPause span').textContent = 'Pauza'; $('#recState').textContent = 'Nahrávam…';
+  }
+};
+
+/* ---------- Photos ---------- */
+function shrink(file, max = 1600){
+  return new Promise(res => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => res(b || file), 'image/jpeg', 0.85); };
+    img.onerror = () => { URL.revokeObjectURL(u); res(file); };
+    img.src = u;
+  });
+}
+let photoTarget = null; // null = recording, otherwise meeting in detail
+async function onPhotos(e){
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) {
+    const blob = await shrink(f);
+    if (photoTarget) { photoTarget.photos.push({t: null, blob, caption: ''}); renderDetailPhotos(); }
+    else if (R) {
+      const p = {t: elapsed(), blob, caption: ''}; R.m.photos.push(p);
+      $('#recThumbs').insertAdjacentHTML('beforeend', `<figure><img src="${objURL(blob)}" alt=""><figcaption>${fmt(p.t)}</figcaption></figure>`);
+      $('#photoCount').textContent = '(' + R.m.photos.length + ')';
+      $('#liveEmpty')?.remove();
+      $('#live').insertAdjacentHTML('beforeend', `<div class="seg"><time>${fmt(p.t)}</time><span class="mute">Pridaná fotka č. ${R.m.photos.length}</span></div>`);
+    }
+  }
+  if (files.length) toast(files.length === 1 ? 'Fotka pridaná' : files.length + ' fotky pridané');
+}
+$('#inCam').onchange = onPhotos; $('#inGal').onchange = onPhotos;
+$('#bCam').onclick = () => { photoTarget = null; $('#inCam').click(); };
+$('#bGal').onclick = () => { photoTarget = null; $('#inGal').click(); };
+
+$('#bStop').onclick = async () => {
+  if (!R) return;
+  if (R.interim) addSeg(R.interim);
+  const r = R; R = null;
+  clearInterval(r.tick); clearInterval(r.autosave);
+  if (r.pausedAt) { r.pausedMs += Date.now() - r.pausedAt; r.pausedAt = 0; }
+  if (r.sr) { try { r.sr.onend = null; r.sr.stop(); } catch {} }
+  try { r.wl?.release(); } catch {}
+  const dur = Date.now() - r.start - r.pausedMs;
+  await new Promise(res => { r.mr.onstop = res; try { r.mr.stop(); } catch { res(); } });
+  r.stream.getTracks().forEach(t => t.stop());
+  const m = r.m;
+  m.audio = new Blob(r.chunks, {type: r.mr.mimeType || 'audio/mp4'});
+  m.duration = dur; m.status = 'done';
+  analyse(m);
+  await dbPut(m);
+  toast('Meeting uložený');
+  openDetail(m.id);
+};
+
+/* ---------- Analysis: summary + key points (runs fully on the phone) ---------- */
+const KW = {
+  decision: /(?<!\p{L})(rozhodl\p{L}*|rozhodnut\p{L}*|rozhodnu\p{L}*|dohodl\p{L}*|dohod[ay]\p{L}*|schválil\p{L}*|schváli\p{L}*|odsúhlas\p{L}*|odsouhlas\p{L}*|beschlossen|beschließ\p{L}*|entschied\p{L}*|entscheid\p{L}*|vereinbar\p{L}*|einigung|geeinigt|genehmigt|decided|decision|agreed|agreement|approved|we will go with)(?!\p{L})/iu,
+  task: /(?<!\p{L})(úloh\p{L}*|úkol\p{L}*|zodpovedn\p{L}*|zodpovědn\p{L}*|termín\p{L}*|do (pondelka|utorka|stredy|štvrtka|piatku|pondělí|úterý|středy|čtvrtka|pátku|konca|konce)|treba|potrebujeme|potřebujeme|musíme|musí|pripraví\p{L}*|připraví\p{L}*|pošle\p{L}*|zašle\p{L}*|aufgabe\p{L}*|zuständig|verantwortlich|frist|bis (montag|dienstag|mittwoch|donnerstag|freitag|ende)|müssen|muss|erledig\p{L}*|schickt|action item|to-?do|deadline|responsible|owner|will send|will prepare|needs? to|must|by (monday|tuesday|wednesday|thursday|friday|end of))(?!\p{L})/iu,
+  important: /(?<!\p{L})(dôležit\p{L}*|důležit\p{L}*|kľúčov\p{L}*|klíčov\p{L}*|priorit\p{L}*|problém\p{L}*|riziko|rizik\p{L}*|rozpočet|rozpočt\p{L}*|cena|náklad\p{L}*|wichtig\p{L}*|entscheidend|problem\p{L}*|risiko|budget|kosten|important|key|critical|priority|risk|issue|cost|next steps?|ďalší krok|další krok|nächste[rn]? schritt\p{L}*)(?!\p{L})/iu
+};
+const STOP = new Set('a aby aj ako ale alebo ani ano áno asi až by bol bola bolo boli byť bude budú co čo do ešte ho i ich je jej jeho ja jo k kde keď ked ktorý ktorá ktoré ma mi mne my na nad nie no o od on ona oni po pod pre pri s sa si so som sme ste ta tak tam teda ten tie to tu tým už v vo však z za že že je jsou jsem jako který která které když proto také taky není der die das und ist nicht ein eine zu den mit von auf für es sie wir ich du er so auch noch the and to of a in is it that we you this for on with be are was have will i so just like yeah okay ok'.split(' '));
+function sentences(m){
+  const out = [];
+  m.segments.forEach(s => s.text.split(/(?<=[.!?])\s+/).forEach(x => { x = x.trim(); if (x.length > 3) out.push({t: s.t, text: x, note: s.kind === 'note'}); }));
+  return out;
+}
+function analyse(m){
+  const sents = sentences(m);
+  const freq = {};
+  sents.forEach(s => s.text.toLowerCase().match(/[\p{L}]{4,}/gu)?.forEach(w => { if (!STOP.has(w)) freq[w] = (freq[w]||0) + 1; }));
+  const pts = [];
+  m.stars.forEach(s => pts.push({type: 'star', text: s.text, t: s.t}));
+  const seen = new Set(pts.map(p => p.text));
+  sents.forEach(s => {
+    const type = KW.decision.test(s.text) ? 'decision' : KW.task.test(s.text) ? 'task' : (KW.important.test(s.text) || s.note) ? 'important' : null;
+    if (type && !seen.has(s.text) && s.text.split(/\s+/).length >= 3) { seen.add(s.text); pts.push({type, text: s.text, t: s.t}); }
+  });
+  m.points = pts.slice(0, 40);
+  // extractive summary: highest-scoring sentences in original order
+  const scored = sents.map((s, i) => {
+    const ws = s.text.toLowerCase().match(/[\p{L}]{4,}/gu) || [];
+    let sc = ws.reduce((a, w) => a + (freq[w] || 0), 0) / Math.sqrt(ws.length + 1);
+    if (KW.decision.test(s.text)) sc *= 1.8; if (KW.task.test(s.text)) sc *= 1.4; if (KW.important.test(s.text)) sc *= 1.3;
+    if (ws.length < 4) sc *= 0.3;
+    return {i, sc, s};
+  });
+  const n = Math.min(6, Math.max(2, Math.round(sents.length / 12)));
+  const top = scored.sort((a, b) => b.sc - a.sc).slice(0, n).sort((a, b) => a.i - b.i);
+  m.summary = top.length ? top.map(x => '• ' + x.s.text).join('\n') : 'Prepis je prázdny – doplňte zhrnutie ručne.';
+}
+
+/* ---------- Detail ---------- */
+let D = null;
+const TYPE = {decision: 'Rozhodnutie', task: 'Úloha', important: 'Bod', star: '★ Označené'};
+async function openDetail(id){
+  D = await dbGet(id); if (!D) return renderHome();
+  if (D.status === 'recording') { D.status = 'interrupted'; await dbPut(D); }
+  $('#hTitle').textContent = D.title; $('#hSub').textContent = new Date(D.date).toLocaleString('sk-SK', {dateStyle: 'full', timeStyle: 'short'});
+  $('#dTitle').value = D.title; $('#dPeople').value = D.people || '';
+  $('#dMeta').textContent = `Trvanie ${fmt(D.duration)} · jazyky: ${(D.langs||[]).map(langName).join(', ')}${D.status==='interrupted'?' · nahrávanie bolo prerušené (zvuk sa neuložil)':''}`;
+  const a = $('#dAudio'); if (D.audio && D.audio.size) { a.src = objURL(D.audio); a.classList.remove('hidden'); } else a.classList.add('hidden');
+  $('#dSummary').value = D.summary || '';
+  $('#dTranscript').value = D.segments.map(s => `[${fmt(s.t)}] ${s.kind==='note'?'(poznámka) ':''}${s.text}`).join('\n');
+  renderPts(); renderDetailPhotos();
+  show('vDetail');
+}
+function renderPts(){
+  $('#dPts').innerHTML = D.points.length ? D.points.map((p, i) => `<div class="pt"><span class="tag t-${p.type}">${TYPE[p.type]}</span><span>${p.t!=null?`<time>${fmt(p.t)}</time>`:''}${esc(p.text)}</span><button class="x" data-i="${i}" aria-label="Odstrániť">✕</button></div>`).join('')
+    : '<p class="mute">Žiadne body. Pridajte ich ručne alebo počas nahrávania ťuknite na „Dôležité“.</p>';
+}
+function renderDetailPhotos(){
+  $('#dThumbs').innerHTML = D.photos.length ? D.photos.map((p, i) => `<figure><img src="${objURL(p.blob)}" alt=""><figcaption>${p.t!=null?fmt(p.t):'doplnené'} <button class="x" data-i="${i}" style="min-height:28px;padding:0 6px;background:none;color:var(--mute)">✕</button></figcaption></figure>`).join('') : '<p class="mute">Bez fotiek.</p>';
+}
+$('#dPts').onclick = e => { const b = e.target.closest('.x'); if (b) { D.points.splice(+b.dataset.i, 1); renderPts(); } };
+$('#dThumbs').onclick = e => { const b = e.target.closest('.x'); if (b) { D.photos.splice(+b.dataset.i, 1); renderDetailPhotos(); } };
+$('#bAddPt').onclick = () => { const v = $('#newPt').value.trim(); if (!v) return; D.points.push({type: $('#newType').value, text: v, t: null}); $('#newPt').value = ''; renderPts(); };
+$('#bAddPhotoLater').onclick = () => { photoTarget = D; $('#inGal').click(); };
+function readForm(){
+  D.title = $('#dTitle').value.trim() || D.title; D.people = $('#dPeople').value.trim(); D.summary = $('#dSummary').value;
+  D.segments = $('#dTranscript').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const mm = l.match(/^\[(?:(\d+):)?(\d+):(\d+)\]\s*(\(poznámka\)\s*)?(.*)$/);
+    if (!mm) return {t: null, text: l};
+    const t = ((+(mm[1]||0))*3600 + (+mm[2])*60 + (+mm[3])) * 1000;
+    return mm[4] ? {t, text: mm[5], kind: 'note'} : {t, text: mm[5]};
+  });
+}
+$('#bRehl').onclick = () => { readForm(); const keepManual = D.points.filter(p => p.t == null); analyse(D); D.points.push(...keepManual); $('#dSummary').value = D.summary; renderPts(); toast('Body a zhrnutie znova vytvorené'); };
+$('#bSave').onclick = async () => { readForm(); await dbPut(D); $('#hTitle').textContent = D.title; toast('Uložené'); };
+$('#bBack').onclick = async () => { readForm(); await dbPut(D); renderHome(); };
+$('#bDel').onclick = async () => {
+  const b = $('#bDel');
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Naozaj vymazať?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Vymazať'; }, 3000); return; }
+  await dbDel(D.id); toast('Vymazané'); renderHome();
+};
+
+/* ---------- Minutes (PDF / print / share) ---------- */
+function minutesHTML(m, withTr){
+  const by = t => m.points.filter(p => p.type === t);
+  const li = arr => arr.length ? '<ul>' + arr.map(p => `<li>${p.t!=null?`<span style="color:#888">[${fmt(p.t)}]</span> `:''}${esc(p.text)}</li>`).join('') + '</ul>' : '<p style="color:#888">—</p>';
+  const d = new Date(m.date);
+  return `<div class="mn">
+  <h1>Zápis zo schôdzky</h1>
+  <div class="meta"><b style="font-size:16px;color:#111">${esc(m.title)}</b><br>
+  ${esc(d.toLocaleDateString('sk-SK',{dateStyle:'full'}))}, ${esc(d.toLocaleTimeString('sk-SK',{timeStyle:'short'}))} · trvanie ${esc(fmt(m.duration))}<br>
+  ${m.people?`Účastníci: ${esc(m.people)}<br>`:''}Jazyk: ${esc((m.langs||[]).map(langName).join(', '))}</div>
+  <h2>Zhrnutie</h2><p style="white-space:pre-line">${esc(m.summary)}</p>
+  <h2>Rozhodnutia</h2>${li(by('decision'))}
+  <h2>Úlohy a ďalšie kroky</h2>${li(by('task'))}
+  <h2>Dôležité body</h2>${li([...by('star'), ...by('important')])}
+  ${m.photos.length ? `<h2>Fotky</h2><div class="photos">${m.photos.map((p, i) => `<figure><img src="${objURL(p.blob)}"><figcaption>Fotka ${i+1}${p.t!=null?' · '+fmt(p.t):''}</figcaption></figure>`).join('')}</div>` : ''}
+  ${withTr && m.segments.length ? `<h2>Prepis</h2><div class="tr">${m.segments.map(s => `<p>${s.t!=null?`<time>${fmt(s.t)}</time>`:''}${s.kind==='note'?'<b>Poznámka:</b> ':''}${esc(s.text)}</p>`).join('')}</div>` : ''}
+  <p style="color:#999;font-size:10px;margin-top:24px">Vytvorené aplikáciou Santa's Little Helper · ${esc(new Date().toLocaleString('sk-SK'))}</p></div>`;
+}
+const loadScript = src => new Promise((res, rej) => { if (window.html2pdf) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); });
+const imgsReady = el => Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+const fileName = m => (m.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'zapis') + ' ' + new Date(m.date).toISOString().slice(0, 10) + '.pdf';
+
+$('#bPdf').onclick = async () => {
+  readForm(); await dbPut(D);
+  const b = $('#bPdf'); b.disabled = true; b.textContent = 'Vytváram PDF…';
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
+    const sheet = $('#sheet'); sheet.innerHTML = minutesHTML(D, $('#incTr').checked); await imgsReady(sheet);
+    const h = sheet.scrollHeight, scale = Math.max(0.8, Math.min(2, Math.sqrt(15e6 / (794 * h))));
+    const blob = await html2pdf().set({ margin: [10, 0, 12, 0], image: {type: 'jpeg', quality: 0.9}, html2canvas: {scale, useCORS: true, backgroundColor: '#ffffff'},
+      jsPDF: {unit: 'mm', format: 'a4', orientation: 'portrait'}, pagebreak: {mode: ['css', 'legacy'], avoid: ['li', 'figure', 'p', 'h2']} }).from(sheet.firstElementChild).outputPdf('blob');
+    sheet.innerHTML = '';
+    const file = new File([blob], fileName(D), {type: 'application/pdf'});
+    if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file], title: D.title}); } catch {} }
+    else { const a = document.createElement('a'); a.href = objURL(blob); a.download = file.name; a.target = '_blank'; a.click(); }
+  } catch (err) {
+    toast('PDF sa nepodarilo vytvoriť (potrebný internet pri prvom použití). Skúste „Tlačiť“.');
+  }
+  b.disabled = false; b.textContent = 'PDF zápis';
+};
+$('#bPrint').onclick = async () => { readForm(); const sheet = $('#sheet'); sheet.innerHTML = minutesHTML(D, $('#incTr').checked); await imgsReady(sheet); window.print(); setTimeout(() => sheet.innerHTML = '', 1000); };
+$('#bShare').onclick = async () => {
+  readForm();
+  const by = t => D.points.filter(p => p.type === t).map(p => '- ' + p.text).join('\n') || '-';
+  const txt = `ZÁPIS ZO SCHÔDZKY: ${D.title}\n${new Date(D.date).toLocaleString('sk-SK')} · ${fmt(D.duration)}\n${D.people?'Účastníci: '+D.people+'\n':''}\nZHRNUTIE\n${D.summary}\n\nROZHODNUTIA\n${by('decision')}\n\nÚLOHY\n${by('task')}\n\nDÔLEŽITÉ BODY\n${D.points.filter(p => p.type==='star'||p.type==='important').map(p => '- '+p.text).join('\n') || '-'}`;
+  try { await navigator.share({title: D.title, text: txt}); } catch { try { await navigator.clipboard.writeText(txt); toast('Text skopírovaný'); } catch {} }
+};
+
+/* ---------- Boot ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
+renderHome().catch(() => { $('#list').innerHTML = '<div class="empty">Úložisko nie je dostupné. Otvorte aplikáciu zo Safari (nie v súkromnom režime).</div>'; });
+}
+</script>
+</body>
+</html>
